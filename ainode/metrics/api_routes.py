@@ -45,8 +45,9 @@ async def handle_prometheus(request: web.Request) -> web.Response:
     """GET /metrics — Prometheus text exposition format."""
     collector: MetricsCollector = request.app["metrics_collector"]
     return web.Response(
-        text=prometheus.render(collector),
-        content_type="text/plain",
-        charset="utf-8",
+        # Bytes plus the header alone: aiohttp refuses a Content-Type header
+        # beside content_type/charset (ValueError, i.e. HTTP 500), and the
+        # exposition format's version=0.0.4 only fits into the header.
+        body=prometheus.render(collector).encode("utf-8"),
         headers={"Content-Type": prometheus.content_type()},
     )
