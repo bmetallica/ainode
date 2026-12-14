@@ -1465,6 +1465,14 @@ Key series:
 - `ainode_requests_by_model_total{model=...}`
 - `ainode_gpu_utilization_percent`, `ainode_gpu_memory_used_bytes`, `ainode_gpu_temperature_celsius`
 
+`/metrics` here is AINode's own view (requests, latency, GPU). The prefix-cache
+counters (`vllm:prefix_cache_hits_total`, `vllm:prefix_cache_queries_total`) are
+on the engine's own port instead (`api_port` in `/api/nodes`). For the
+cached tokens of a single request, start the model with
+`--enable-prompt-tokens-details`: `usage.prompt_tokens_details.cached_tokens`
+then passes through AINode unchanged, streamed (with
+`stream_options.include_usage`) or not.
+
 Scrape config for Prometheus:
 
 ```yaml
