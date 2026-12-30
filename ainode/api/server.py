@@ -958,6 +958,15 @@ async def _cluster_sync_once(app: web.Application) -> None:
             # and flip each live record's status to `serving` so the UI stops
             # showing a phantom `starting` progress bar (F3).
             live_records = await _live_instance_records(manager, loop)
+            try:
+                recovery = app.get("recovery")
+                if recovery is None:
+                    from ainode.engine.recovery import Recovery
+
+                    recovery = app["recovery"] = Recovery(app)
+                recovery.observe()
+            except Exception:
+                logger.exception("recovery check failed")
             updates["instances"] = [r.to_dict() for r in live_records]
         else:
             updates["instances"] = (
@@ -2695,6 +2704,7 @@ PATCHABLE_CONFIG_FIELDS = {
     "quantization",
     "trust_remote_code",
     "auto_reasoning_parser",
+    "auto_recover",
     "memory_limit_gb",
     "cluster_enabled",
     "cluster_role",
@@ -2995,6 +3005,9 @@ async def handle_patch_config(request: web.Request) -> web.Response:
             if value not in ("", None) and not is_safe_device_name(value):
                 rejected.append(key)
                 continue
+        if key == "auto_recover" and not isinstance(value, bool):
+            rejected.append(key)
+            continue
         if key == "memory_limit_gb":
             try:
                 value = float(value or 0)

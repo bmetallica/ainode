@@ -1413,6 +1413,19 @@ windows, sessions and planned caches, replicas as one model — before it is
 applied. From a script: `POST /api/profiles/<name>/apply {"background": true}`
 returns the job; without it the call waits and returns the report as before.
 
+### A model that crashed is restarted
+
+When an engine that was serving stops answering and its process is gone,
+AINode unloads it and loads it again with the same parameters, about 30 seconds
+after it was marked FAILED. What the engine logged last is kept in
+`~/.ainode/logs/crash-<time>-<model>.log`, so the cause can still be looked up.
+
+- At most three restarts per model within an hour. After that it stays FAILED.
+- A model spread over several nodes waits until all of them are online.
+- A model that never came up is not retried, and an unloaded one stays unloaded.
+- Turn it off per node with `"auto_recover": false` in `~/.ainode/config.json`
+  (or `PATCH /api/config`).
+
 ### Telemetry over MQTT
 
 A scrape needs the monitoring host to reach every node; a publish needs each
