@@ -48,7 +48,8 @@ Parent: `../../AGENTS.md` · State / "why" / history: Obsidian Vault → `Titani
 - A distributed instance whose member node disappears keeps running on the head but has lost the ranks Ray placed there — it **cannot serve**. `/api/cluster/resources` reports it `degraded` with `missing_peer_ips`; the UI badges it amber and offers RELAUNCH.
 - **The head never relaunches by itself.** A model spread across three nodes usually does not fit on two, so an automatic retry trades a visible outage for an OOM. `/api/sharding/relaunch` is the explicit action, and it refuses with a reason (bad axis, or the weights no longer fit) rather than trying.
 - Relaunch **re-plans** for the smaller node set — a TP=4 instance losing a node comes back as PP=3, never the impossible TP=3 — and delegates placement to `handle_sharding_launch` so there is one launch implementation, not two.
-- `save_instance_manifest` records distributed instances too (#221): after an AINode restart a running distributed engine is **adopted**, not relaunched, and a stacked one comes back with its peers. Relaunching after a real engine loss is still only the explicit action above.
+- `save_instance_manifest` records distributed instances too (#221): after an AINode restart a running distributed engine is **adopted**, not relaunched, and a stacked one comes back with its peers. Relaunching onto a *smaller* node set is still only the explicit action above.
+- **A crashed engine is restarted by itself** (`engine/recovery.py`), with the parameters it had and on the **same** nodes: only once all of them are online, only after it had been serving, three attempts an hour. No re-planning, so the OOM risk above does not arise. `auto_recover: false` turns it off.
 
 ## Fabric topology (mesh vs. direct)
 
