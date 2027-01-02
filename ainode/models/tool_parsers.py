@@ -42,6 +42,8 @@ _RULES: List[Tuple[str, str]] = [
     # Qwen3.6 and newer, and the Nemotron 3.x line, emit XML-tagged calls.
     (r"qwen-?3\.(?:[6-9]|\d{2})", "qwen3_xml"),
     (r"nemotron-?3", "qwen3_xml"),
+    # Qwen4 has a parser of its own (vLLM 0.36).
+    (r"qwen-?4", "qwen4"),
     # Qwen3-Coder and the Qwen3.5 generation.
     (r"qwen3-?coder", "qwen3_coder"),
     (r"qwen-?3\.5", "qwen3_coder"),
@@ -60,7 +62,7 @@ _RULES: List[Tuple[str, str]] = [
 
 #: Offered in the UI. "Automatic" and "off" are not parsers; they are choices.
 KNOWN_PARSERS = (
-    "qwen3_xml", "qwen3_coder", "gemma4", "glm47", "minimax_m2",
+    "qwen4", "qwen3_xml", "qwen3_coder", "gemma4", "glm47", "minimax_m2",
     "deepseek_v4", "step3p5", "inkling", "openai", "hermes", "mistral",
     "llama3_json", "llama4_json", "granite", "internlm", "jamba", "phi4_mini_json",
 )

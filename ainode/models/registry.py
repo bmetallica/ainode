@@ -534,6 +534,142 @@ CURATED_CLUSTER_MODELS: dict[str, ModelInfo] = {
         },
         recommended_gmu=0.60,
     ),
+    # Qwen4-35B-A3B, prepared as a replacement for Qwen3.8-27B (2027-01-02).
+    # NOT YET SERVED HERE. Flags and environment follow NVIDIA's recipe for one
+    # DGX Spark (NVIDIA/local-ai-inference-recipes, models/qwen/qwen4-35b-a3b/
+    # dgx-spark/linux/vllm/128gb/nvfp4/recipe.yaml, Apache-2.0), which measured
+    # 75 tok/s on coding prompts at one request — with RadixArk's checkpoint,
+    # quantized the same way, and the vllm/vllm-openai:qwen4 image. Changed
+    # here: the release image, a 262144 window instead of the model's 1M, and
+    # the prompt-token details for measuring the prefix cache.
+    "qwen4-35b-a3b-nvfp4": ModelInfo(
+        id="qwen4-35b-a3b-nvfp4",
+        name="Qwen4 35B-A3B (NVFP4, vision)",
+        hf_repo="nvidia/Qwen4-35B-A3B-NVFP4",
+        # From the Hub's file listing, 20.5 GB of it the n-gram table.
+        size_gb=46.9, min_memory_gb=56,
+        description=(
+            "35B MoE with 3B active, hybrid attention and built-in MTP, on one "
+            "node. Only the experts are NVFP4; attention and lm_head stay "
+            "BF16, and NVIDIA's card puts it level with BF16. Prepared as a "
+            "replacement for Qwen3.8 27B and not yet served here. Opens with "
+            "a 262K window; the model itself goes to 1M (--max-model-len "
+            "1048576). Thinking levels: xhigh, high (default), low, off."
+        ),
+        quantization="NVFP4", family="qwen", params_b=35.0,
+        proven_tp=1, verified=False, curated=True,
+        context_length=1048576, license="Apache 2.0",
+        recommended=False, format="safetensors",
+        capabilities=["vision", "tool_use", "reasoning", "code", "multilingual"],
+        # The first release with Qwen4. Pinned: :qwen4 is from release day and
+        # lacks later fixes, :nightly changes under a running cluster.
+        engine_image="vllm/vllm-openai:v0.36.0",
+        extra_vllm_args=[
+            "--trust-remote-code",
+            "--tokenizer-mode", "qwen4",
+            "--max-model-len", "262144",
+            "--max-num-seqs", "8",
+            "--max-num-batched-tokens", "8192",
+            "--enable-chunked-prefill",
+            "--enable-prefix-caching",
+            "--enable-prompt-tokens-details",
+            "--async-scheduling",
+            # Stated, because the vision rule would otherwise turn fp8 into
+            # auto (serve_args.effective_kv_cache_dtype). NVIDIA's recipe runs
+            # this model with fp8.
+            "--kv-cache-dtype", "fp8",
+            "--attention-config.indexer_kv_dtype", "fp8",
+            "--moe-backend", "marlin",
+            # Goes with marlin. With FlashInfer's MoE kernels it must stay on.
+            "--no-enable-flashinfer-autotune",
+            # The n-gram table inside the engine's share. Offloaded to the
+            # CPU it is the same memory on a Spark, but outside the share and
+            # unseen by admission. '{"disk_offload":true}' frees it instead.
+            "--engram-config", '{"cpu_offload":false}',
+            "--reasoning-parser", "qwen4",
+            "--tool-call-parser", "qwen4",
+            "--enable-auto-tool-choice",
+            # The NVFP4 copy of the draft head: +16% at one request on a
+            # Spark (vLLM #76933). Needs the BF16 lm_head this build has.
+            "--speculative-config",
+            '{"method":"mtp","num_speculative_tokens":3,'
+            '"index_share_for_mtp_iteration":true,'
+            '"draft_lm_head_quantization":"nvfp4"}',
+            "--compilation-config", '{"cudagraph_mode":"FULL_AND_PIECEWISE"}',
+        ],
+        extra_env={
+            "SAFETENSORS_FAST_GPU": "1",
+            "VLLM_WORKER_MULTIPROC_METHOD": "spawn",
+            # The first start after the download can outlast vLLM's 600 s
+            # (vLLM recipes/models/Qwen/Qwen4-35B-A3B.yaml, GB10 note).
+            "VLLM_ENGINE_READY_TIMEOUT_S": "1800",
+            # The Python frontend. The Rust one sends a second usage block
+            # when streaming, the first without cached_tokens (vLLM #76813).
+            "VLLM_USE_RUST_FRONTEND": "0",
+        },
+        # As the Qwen3.8-27B entry, so one can take the other's place in a
+        # profile without re-planning the node.
+        recommended_gmu=0.60,
+    ),
+    "qwen4-35b-a3b-fp4-local": ModelInfo(
+        id="qwen4-35b-a3b-fp4-local",
+        name="Qwen4 35B-A3B (FP4-Local, vision) — smaller",
+        hf_repo="nvidia/Qwen4-35B-A3B-FP4-Local",
+        size_gb=34.4, min_memory_gb=42,
+        description=(
+            "The smaller Qwen4: NVIDIA's distilled build, 12 GB less than the "
+            "NVFP4 one because attention, lm_head and the n-gram table are "
+            "quantized too. Users report it losing details from about 192K "
+            "tokens of context where other builds do not, so prefer the NVFP4 "
+            "entry for long agent sessions. Not yet served here."
+        ),
+        quantization="NVFP4", family="qwen", params_b=35.0,
+        proven_tp=1, verified=False, curated=True,
+        context_length=1048576, license="Apache 2.0",
+        recommended=False, format="safetensors",
+        capabilities=["vision", "tool_use", "reasoning", "code", "multilingual"],
+        engine_image="vllm/vllm-openai:v0.36.0",
+        # As the NVFP4 entry, except:
+        # - no draft_lm_head_quantization: this lm_head is MXFP8 already, and
+        #   vLLM raises "needs an unquantized fp16/bf16 lm_head";
+        # - FlashInfer autotune stays on: without it a decode step took 36 ms
+        #   instead of 22 on a Spark with a checkpoint of this layout
+        #   (local-inference-lab/Qwen4-35B-A3B-NVFP4, discussion 2), and there
+        #   one draft token was the fastest.
+        extra_vllm_args=[
+            "--trust-remote-code",
+            "--tokenizer-mode", "qwen4",
+            "--max-model-len", "262144",
+            "--max-num-seqs", "8",
+            "--max-num-batched-tokens", "8192",
+            "--enable-chunked-prefill",
+            "--enable-prefix-caching",
+            "--enable-prompt-tokens-details",
+            "--async-scheduling",
+            "--kv-cache-dtype", "fp8",
+            "--attention-config.indexer_kv_dtype", "fp8",
+            "--engram-config", '{"cpu_offload":false}',
+            "--reasoning-parser", "qwen4",
+            "--tool-call-parser", "qwen4",
+            "--enable-auto-tool-choice",
+            "--speculative-config",
+            '{"method":"mtp","num_speculative_tokens":1}',
+            "--compilation-config", '{"cudagraph_mode":"FULL_AND_PIECEWISE"}',
+        ],
+        extra_env={
+            "SAFETENSORS_FAST_GPU": "1",
+            "VLLM_WORKER_MULTIPROC_METHOD": "spawn",
+            # The first start after the download can outlast vLLM's 600 s
+            # (vLLM recipes/models/Qwen/Qwen4-35B-A3B.yaml, GB10 note).
+            "VLLM_ENGINE_READY_TIMEOUT_S": "1800",
+            # The Python frontend. The Rust one sends a second usage block
+            # when streaming, the first without cached_tokens (vLLM #76813).
+            "VLLM_USE_RUST_FRONTEND": "0",
+        },
+        # As the Qwen3.8-27B entry, so one can take the other's place in a
+        # profile without re-planning the node.
+        recommended_gmu=0.60,
+    ),
     "gemma4-26b-a4b-nvfp4": ModelInfo(
         id="gemma4-26b-a4b-nvfp4",
         name="Gemma 4 26B-A4B (NVFP4)",

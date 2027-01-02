@@ -1413,6 +1413,11 @@ windows, sessions and planned caches, replicas as one model — before it is
 applied. From a script: `POST /api/profiles/<name>/apply {"background": true}`
 returns the job; without it the call waits and returns the report as before.
 
+### Qwen4-35B-A3B
+
+In the catalog as a candidate to replace Qwen3.8-27B on one node, not yet
+served on our hardware. How to try it, and what differs: [docs/qwen4.md](docs/qwen4.md).
+
 ### A model that crashed is restarted
 
 When an engine that was serving stops answering and its process is gone,

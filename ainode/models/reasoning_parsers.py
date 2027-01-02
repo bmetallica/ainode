@@ -35,6 +35,7 @@ __all__ = ["reasoning_parser_for", "reasoning_args"]
 _BY_NAME: List[Tuple[str, str, str]] = [
     (r"deepseek-?v4|dspark", "deepseek_v4", ""),
     (r"qwen-?3", "qwen3", r"coder|instruct-?2507"),
+    (r"qwen-?4", "qwen4", ""),
     (r"glm-?(?:4\.[5-9]|5)", "glm45", ""),
     (r"minimax-?m[23]", "minimax_m2", ""),
     (r"gemma-?4|diffusiongemma", "gemma4", ""),
@@ -49,6 +50,7 @@ _BY_NAME: List[Tuple[str, str, str]] = [
 # Qwen3-Coder shares them.
 _BY_ARCHITECTURE: List[Tuple[str, str]] = [
     (r"deepseekv4", "deepseek_v4"),
+    (r"qwen4moe", "qwen4"),
     (r"glm4moe", "glm45"),
     (r"minimaxm2", "minimax_m2"),
     (r"gptoss", "openai_gptoss"),
